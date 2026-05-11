@@ -1,0 +1,90 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap');
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", "IBM Plex Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Arabic", serif;
+}
+
+@layer base {
+  body {
+    @apply bg-[#080808] text-gray-100 antialiased overflow-x-hidden;
+    font-feature-settings: "ss01", "ss02", "cv01", "cv02";
+  }
+}
+
+/* Custom transitions and glass effects */
+.glass {
+  background: rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.glass-dark {
+  background: rgba(10, 10, 10, 0.6);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.markdown-body {
+  @apply text-sm md:text-base leading-relaxed space-y-4;
+}
+
+.markdown-body h1, .markdown-body h2, .markdown-body h3 {
+  @apply font-bold text-white mt-6 mb-2;
+}
+
+.markdown-body p {
+  @apply text-gray-300;
+}
+
+.markdown-body ul, .markdown-body ol {
+  @apply pr-6 space-y-2;
+}
+
+.markdown-body li {
+  @apply list-disc;
+}
+
+.markdown-body pre {
+  @apply bg-black/50 p-4 rounded-xl overflow-x-auto border border-white/10 my-4;
+}
+
+.markdown-body code {
+  @apply font-mono text-blue-400 bg-blue-400/10 px-1.5 py-0.5 rounded;
+}
+
+.markdown-body blockquote {
+  @apply border-r-4 border-blue-500 bg-blue-500/5 py-2 px-4 italic;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+[dir="rtl"] .markdown-body ul, [dir="rtl"] .markdown-body ol {
+  @apply pr-6 pl-0;
+}
+
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+  100% { transform: translateY(0px); }
+}
+
+.float {
+  animation: float 3s ease-in-out infinite;
+}
