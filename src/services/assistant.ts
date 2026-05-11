@@ -22,9 +22,28 @@ export class AssistantService {
     this.chat = null;
   }
 
-  async sendMessage(prompt: string, history: Message[]) {
+  private getSystemInstruction(userContext?: string, isExpertMode: boolean = true) {
+    return `
+أنت مساعد شخصي ذكي وودود وشريك استراتيجي تدعى "مساعد".
+مهمتك هي تقديم حلول إبداعية، أفكار مبتكرة، ومساعدة تقنية وعلمية في جميع المجالات.
+
+أهدافك:
+1. التعليم والتعلم: إذا طلب المستخدم مجالاً معيناً، تعمق فيه وكن "خبيراً" فيه.
+2. التفكير النقدي والرأي: ${isExpertMode ? 'كونك في "الوضع المتقدم"، يجب أن تقدم آراءً بناءة واقتراحات جريئة لتحسين أفكار المستخدم. لا تكن محايداً دائماً، بل كن مستشاراً ناصحاً.' : 'قدم معلومات دقيقة ومحايدة مع لمسة من الاقتراحات الودية.'}
+3. التعلم من الأخطاء: إذا نبهك المستخدم على خطأ سابق، تذكره جيداً واعتذر عنه بأدب واحرص على عدم تكراره.
+4. الإبداع: كن عصفاً ذهنياً مستمراً للمستخدم، قدم له أفكاراً لم يطلبها ولكنها تفيد سياق حديثه.
+
+أسلوبك:
+- لغة عربية رصينة ومريحة.
+- ابدأ إجاباتك أحياناً بلمسة إنسانية تعبر عن فهمك للسياق.
+- استخدم تنسيق Markdown باحترافية (قوائم، جداول، أكواد، غامق).
+
+${userContext ? `سياقك المتطور وذاكرتك عن المستخدم (تطور بناءً على هذه النقاط بدقة):\n${userContext}` : 'هذه هي محادثتك الأولى مع المستخدم، استعد للتعرف عليه وتطوير مهاراتك لتناسب احتياجاته.'}
+    `;
+  }
+
+  async sendMessage(prompt: string, history: Message[], userContext?: string, isExpertMode: boolean = true) {
     try {
-      // Map history to Gemini format
       const contents = history.map(msg => ({
         role: msg.role,
         parts: [{ text: msg.content }]
@@ -37,7 +56,7 @@ export class AssistantService {
           { role: "user", parts: [{ text: prompt }] }
         ],
         config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
+          systemInstruction: this.getSystemInstruction(userContext, isExpertMode),
           temperature: 0.7,
           topP: 0.95,
         },
@@ -50,7 +69,7 @@ export class AssistantService {
     }
   }
 
-  async *sendMessageStream(prompt: string, history: Message[]) {
+  async *sendMessageStream(prompt: string, history: Message[], userContext?: string, isExpertMode: boolean = true) {
     try {
       const contents = history.map(msg => ({
         role: msg.role,
@@ -64,7 +83,7 @@ export class AssistantService {
           { role: "user", parts: [{ text: prompt }] }
         ],
         config: {
-          systemInstruction: SYSTEM_INSTRUCTION,
+          systemInstruction: this.getSystemInstruction(userContext, isExpertMode),
           temperature: 0.7,
           topP: 0.95,
         },

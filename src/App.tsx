@@ -22,7 +22,10 @@ import {
   Loader2,
   Cpu,
   Menu,
-  X
+  X,
+  ThumbsUp,
+  ThumbsDown,
+  RefreshCw
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import ReactMarkdown from 'react-markdown';
@@ -45,8 +48,11 @@ const QUICK_ACTIONS = [
 export default function App() {
   const [threads, setThreads] = useState<ChatThread[]>([]);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [userContext, setUserContext] = useState<string>('');
+  const [isExpertMode, setIsExpertMode] = useState(true);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
+  const [isLearning, setIsLearning] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [mounted, setMounted] = useState(false);
 
@@ -69,6 +75,14 @@ export default function App() {
       }
     }
 
+    // Load settings from localStorage
+    const savedExpert = localStorage.getItem('assistant_expert');
+    if (savedExpert !== null) setIsExpertMode(JSON.parse(savedExpert));
+
+    // Load context from localStorage
+    const savedContext = localStorage.getItem('assistant_context');
+    if (savedContext) setUserContext(savedContext);
+
     // Initialize Assistant
     const apiKey = (process.env as any).GEMINI_API_KEY || (process.env as any).API_KEY;
     if (apiKey && !assistantRef.current) {
@@ -80,7 +94,9 @@ export default function App() {
     if (threads.length > 0) {
       localStorage.setItem('assistant_threads', JSON.stringify(threads));
     }
-  }, [threads]);
+    localStorage.setItem('assistant_context', userContext);
+    localStorage.setItem('assistant_expert', JSON.stringify(isExpertMode));
+  }, [threads, userContext, isExpertMode]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -160,7 +176,7 @@ export default function App() {
       ));
 
       let fullContent = "";
-      for await (const chunk of assistantRef.current.sendMessageStream(text, history)) {
+      for await (const chunk of assistantRef.current.sendMessageStream(text, history, userContext, isExpertMode)) {
         if (chunk) {
           fullContent += chunk;
           setThreads(prev => prev.map(t => 
@@ -171,6 +187,9 @@ export default function App() {
           ));
         }
       }
+
+      // Feature: Auto-evolve after response
+      setTimeout(() => evolveAssistant(text, fullContent), 1000);
 
       // Update thread title if it's the first message
       const thread = threads.find(t => t.id === currentThreadId);
@@ -184,7 +203,7 @@ export default function App() {
       console.error("Chat Error:", error);
       const errorMessage: Message = {
         id: Math.random().toString(36).substring(7),
-        role: 'model',
+        role: "model",
         content: "عذراً، حدث خطأ أثناء الاتصال بالذكاء الاصطناعي. يرجى التحقق من مفتاح API أو المحاولة مرة أخرى لاحقاً.",
         timestamp: Date.now()
       };
@@ -193,6 +212,40 @@ export default function App() {
       ));
     } finally {
       setIsTyping(false);
+    }
+  };
+
+  const evolveAssistant = async (userPrompt: string, aiResponse: string) => {
+    if (!assistantRef.current || isLearning) return;
+    
+    setIsLearning(true);
+    try {
+      const evolutionPrompt = `
+أنت الآن في مرحلة "تجهيز الذاكرة قصيرة المدى وتطوير الذات". 
+حلل التفاعل الأخير بينك وبين المستخدم لاستخلاص دروس لبناء شخصيتك وتطوير معرفتك:
+
+1. الأخطاء: هل صحح لك المستخدم معلومة؟ هل طلب منك تغيير أسلوبك؟ (سجل هذا لتتجنبه مستقبلاً).
+2. المجالات والاهتمامات: ما هي المواضيع التي تهم المستخدم حالياً؟ (برمجة، طب، تجارة.. الخ).
+3. الشخصية والآراء: ما هي نبرة الصوت التي يفضلها؟ هل أبدى رأياً في الأفكار التي طرحتها؟
+
+المعرفة المخزنة حالياً:
+"${userContext}"
+
+التفاعل الأخير:
+المستخدم: "${userPrompt}"
+أنت: "${aiResponse}"
+
+المطلوب:
+رد بنسخة محدثة، منظمة، وموجزة جداً (نقاط) تشمل الجديد فقط. حافظ على المعلومات القديمة المهمة. لا تضف أي نص خارج للنطاق.
+`;
+      const updatedContext = await assistantRef.current.sendMessage(evolutionPrompt, []);
+      if (updatedContext && updatedContext.trim() !== userContext.trim()) {
+        setUserContext(updatedContext.trim());
+      }
+    } catch (e) {
+      console.error("Evolution failed", e);
+    } finally {
+      setIsLearning(false);
     }
   };
 
@@ -225,6 +278,16 @@ export default function App() {
           </button>
 
           <div className="mt-8 flex-1 overflow-y-auto space-y-2 scrollbar-hide">
+            <div className="px-2 mb-6">
+              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-widest mb-3 flex items-center justify-between">
+                <span>ذاكرة المساعد</span>
+                {isLearning && <Sparkles className="w-3 h-3 text-yellow-400 animate-spin" />}
+              </h3>
+              <div className="p-3 bg-blue-500/5 rounded-2xl border border-blue-500/10 text-[10px] text-gray-400 leading-relaxed italic max-h-24 overflow-y-auto scrollbar-hide">
+                {userContext || "لا أزال أتعرف عليك لتطوير نفسي..."}
+              </div>
+            </div>
+
             <h3 className="px-2 text-xs font-bold text-gray-500 uppercase tracking-widest mb-4">المحادثات الأخيرة</h3>
             {threads.length === 0 && (
               <div className="text-center p-8 text-gray-600 text-sm">لا توجد محادثات سابقة</div>
@@ -301,9 +364,29 @@ export default function App() {
             </div>
           </div>
           
-          <div className="flex items-center gap-2 text-xs text-gray-500 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
-            <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-            Gemini 3 Flash
+          <div className="flex items-center gap-4">
+            <div className="hidden md:flex items-center gap-3 px-3 py-1.5 bg-white/5 rounded-full border border-white/5">
+              <span className={cn("text-[10px] font-bold uppercase tracking-wider", isExpertMode ? "text-blue-400" : "text-gray-500")}>
+                {isExpertMode ? "الوضع المتقدم" : "الوضع العادي"}
+              </span>
+              <button
+                onClick={() => setIsExpertMode(!isExpertMode)}
+                className={cn(
+                  "relative w-10 h-5 rounded-full transition-colors duration-300",
+                  isExpertMode ? "bg-blue-600" : "bg-gray-700"
+                )}
+              >
+                <div className={cn(
+                  "absolute top-1 w-3 h-3 bg-white rounded-full transition-all duration-300",
+                  isExpertMode ? "left-1" : "left-6"
+                )} />
+              </button>
+            </div>
+            
+            <div className="flex items-center gap-2 text-xs text-gray-500 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+              Gemini 3 Flash
+            </div>
           </div>
         </header>
 
@@ -363,7 +446,7 @@ export default function App() {
                     {msg.role === 'user' ? <User className="w-5 h-5 text-gray-400" /> : <Bot className="w-5 h-5 text-blue-500" />}
                   </div>
                   <div className={cn(
-                    "flex-1 px-5 py-4 rounded-3xl",
+                    "flex-1 px-5 py-4 rounded-3xl group/msg",
                     msg.role === 'user' 
                       ? "bg-white/5 text-gray-200 rounded-tr-none" 
                       : "bg-blue-600/5 text-gray-100 rounded-tl-none border border-blue-500/10"
@@ -371,6 +454,31 @@ export default function App() {
                     <div className="markdown-body">
                       <ReactMarkdown>{msg.content}</ReactMarkdown>
                     </div>
+                    {msg.role === 'model' && (
+                      <div className="mt-4 flex items-center gap-3 opacity-0 group-hover/msg:opacity-100 transition-opacity border-t border-white/5 pt-2">
+                        <button 
+                          onClick={() => evolveAssistant("هذا الرد أعجبني جداً، استمر بهذا الأسلوب", msg.content)}
+                          className="p-1 px-2 hover:bg-blue-500/20 rounded text-[10px] text-gray-500 hover:text-blue-400 flex items-center gap-1 transition-colors"
+                          title="أعجبني"
+                        >
+                          <ThumbsUp className="w-3 h-3" />
+                          <span>أعجبني</span>
+                        </button>
+                        <button 
+                          onClick={() => {
+                            const correction = prompt("ما هو الخطأ في هذا الرد؟ أو كيف يمكن تحسينه؟");
+                            if (correction) {
+                              evolveAssistant(`هذا الرد به خطأ أو نقص: ${correction}`, msg.content);
+                            }
+                          }}
+                          className="p-1 px-2 hover:bg-red-500/20 rounded text-[10px] text-gray-500 hover:text-red-400 flex items-center gap-1 transition-colors"
+                          title="هناك خطأ"
+                        >
+                          <ThumbsDown className="w-3 h-3" />
+                          <span>هناك خطأ</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 </motion.div>
               ))
